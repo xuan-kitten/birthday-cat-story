@@ -14,13 +14,9 @@
 
   /* ---------------- 启动 ---------------- */
 
-  async function loadInitialStory() {
-    const local = await BS.storage.loadStory();
-    if (local) return local;
-
-    // 发布版：优先读取同目录的 story.json（编辑模式导出的剧情）
+  async function fetchStoryFile() {
     try {
-      const res = await fetch('story.json', { cache: 'no-store' });
+      const res = await fetch('story.json?v=' + Date.now(), { cache: 'no-store' });
       if (!res.ok) return null;
       const data = await res.json();
       const raw = data && data.story ? data.story : data;
@@ -40,6 +36,20 @@
     } catch (err) {
       return null;
     }
+  }
+
+  async function loadInitialStory() {
+    const local = await BS.storage.loadStory();
+    const published = /(^|\.)github\.io$/i.test(location.hostname);
+
+    // 发布在 GitHub Pages 上时，永远以 story.json 为准，避免旧 localStorage 覆盖
+    if (published) {
+      const remote = await fetchStoryFile();
+      return remote || local;
+    }
+
+    if (local) return local;
+    return await fetchStoryFile();
   }
 
   function dataUrlToBlob(dataUrl) {
