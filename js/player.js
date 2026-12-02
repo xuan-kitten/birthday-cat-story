@@ -190,26 +190,41 @@
     const prevKey = bgLayer;
     const nextKey = prevKey === 'a' ? 'b' : 'a';
     const layer = bgLayerFor(nextKey);
-    const url = getUrl(name);
+    const baseUrl = getUrl(name);
+    let attempt = 0;
 
-    // 先加载，加载成功才淡入；失败就保持渐变底，不会出现黑屏
-    const probe = new Image();
-    probe.onload = function () {
-      if (currentBg !== name) return;
-      layer.style.backgroundImage = 'url("' + url + '")';
-      layer.style.setProperty('--bg-dim', dim);
-      requestAnimationFrame(function () {
-        layer.classList.add('is-on');
+    function load() {
+      const probe = new Image();
+      probe.onload = function () {
+        if (currentBg !== name) return;
+        layer.style.backgroundImage = 'url("' + probe.src + '")';
+        layer.style.setProperty('--bg-dim', dim);
+        requestAnimationFrame(function () {
+          layer.classList.add('is-on');
+          bgLayerFor(prevKey).classList.remove('is-on');
+        });
+        bgLayer = nextKey;
+      };
+      probe.onerror = function () {
+        if (currentBg !== name) return;
+        if (attempt < 2) {
+          attempt += 1;
+          setTimeout(load, 800);
+          return;
+        }
+        currentBg = null;
+        layer.classList.remove('is-on');
         bgLayerFor(prevKey).classList.remove('is-on');
-      });
-      bgLayer = nextKey;
-    };
-    probe.onerror = function () {
-      if (currentBg !== name) return;
-      layer.classList.remove('is-on');
-      bgLayerFor(prevKey).classList.remove('is-on');
-    };
-    probe.src = url;
+      };
+
+      let src = baseUrl;
+      if (attempt > 0 && /^https?:/i.test(src)) {
+        src += (src.indexOf('?') < 0 ? '?' : '&') + 'retry=' + attempt + '&t=' + Date.now();
+      }
+      probe.src = src;
+    }
+
+    load();
   }
 
   function hideBg() {
